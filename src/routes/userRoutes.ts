@@ -1,9 +1,15 @@
 import { registrationSchema, loginSchema } from "../validation/demoSchemas.js";
 import { Router } from "express";
-import { createUser, getUserByEmail, getUserForLogin } from "../services/userService.js";
+import { createUser, getUserByEmail, getUserForLogin, getUserById } from "../services/userService.js";
 import { verifyPassword } from "../services/passwordService.js";
 
 const router = Router({ mergeParams: true });
+
+declare module "express-session" {
+    interface SessionData {
+        userId?: string;
+    }
+}
 
 // base route is "/api/users"
 
@@ -32,7 +38,7 @@ router.post("/register", async (req, res) => {
 });
 
 //login route for user authentication
-router.post("/login", async (req, res) => {
+router.post("/login", async (req, res, next) => {
     const result = loginSchema.safeParse(req.body);
 
     if (!result.success) {
@@ -58,11 +64,50 @@ router.post("/login", async (req, res) => {
         });
     }
 
-    //returns the user details without the password hash
+    req.session.regenerate((error) => { //creates a fresh session Id
+        if (error) {
+            return next(error);
+        }
+
+        const userId = user._id.toString();
+        req.session.userId = userId;
+
+        res.json({
+            id: userId,
+            username: user.username,
+            email: user.email
+        });
+    });
+});
+
+router.get("/me", async (req, res) => {
+    const userId = req.session.userId;
+
+    if (!userId) {
+        return res.status(401).json({ message: "You are not logged in" });
+    }
+
+    const user = await getUserById(userId);
+
+    if (!user) {
+        return res.status(401).json({ message: "You are not logged in" });
+    }
+
     res.json({
         id: user._id.toString(),
         username: user.username,
         email: user.email
+    });
+});
+
+router.post("/logout", (req, res, next) => {
+    req.session.destroy((error) => {
+        if (error) {
+            return next(error);
+        }
+
+        res.clearCookie("connect.sid");
+        res.status(204).end();
     });
 });
 

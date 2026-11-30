@@ -32,5 +32,9 @@ export async function createUser(username: string, email: string, password: stri
     };
 }
 
+export async function getUserById(id: string) {
+    return await UserModel.findById(id).exec();
+}
+
 
 

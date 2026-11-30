@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import request from "supertest";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -40,21 +40,29 @@ process.chdir(testDirectory);
 
 const demoRoutes = (await import("../src/routes/demoRoutes.js")).default;
 const versionRoutes = (await import("../src/routes/versionRoutes.js")).default;
-const app = express();
-app.use(express.json());
-app.use("/api/demos", demoRoutes);
-app.use("/api/demos/:id/versions", versionRoutes);
-app.use(errorHandler);
 
 const demoId = "507f1f77bcf86cd799439011";
 const bandId = "507f1f77bcf86cd799439012";
 const userId = "507f1f77bcf86cd799439013";
 const missingId = "507f1f77bcf86cd799439099";
+
+const app = express();
+app.use(express.json());
+
+// Give the routes a signed-in test user without opening a database session.
+app.use((req, _res, next) => {
+    Object.assign(req, { session: { userId } });
+    next();
+});
+
+app.use("/api/demos", demoRoutes);
+app.use("/api/demos/:id/versions", versionRoutes);
+app.use(errorHandler);
+
 let demo: any;
 
 beforeEach(() => {
     vi.resetAllMocks();
-    vi.stubEnv("DEV_USER_ID", userId);
 
     demo = {
         _id: demoId,
@@ -68,19 +76,19 @@ beforeEach(() => {
     services.getDemoById.mockResolvedValue(demo);
     services.createDemo.mockResolvedValue(demo);
     services.deleteDemo.mockResolvedValue(true);
-    services.createDemoVersion.mockResolvedValue({versionNumber: 1});
-    services.getBandById.mockResolvedValue({memberIds: [userId]});
-});
-
-afterEach(() => {
-    vi.unstubAllEnvs();
+    services.createDemoVersion.mockResolvedValue({ versionNumber: 1 });
+    services.getBandById.mockResolvedValue({ memberIds: [userId] });
 });
 
 afterAll(() => {
     process.chdir(originalDirectory);
+
     // Remove only the temporary directory created by this test file.
-    if (path.dirname(testDirectory) === path.resolve(tmpdir()) && path.basename(testDirectory).startsWith("demoroom-tests-")) {
-        rmSync(testDirectory, {recursive: true});
+    if (
+        path.dirname(testDirectory) === path.resolve(tmpdir()) &&
+        path.basename(testDirectory).startsWith("demoroom-tests-")
+    ) {
+        rmSync(testDirectory, { recursive: true });
     }
 });
 
@@ -130,7 +138,7 @@ describe("Demo CRUD", () => {
 
     it("updates a demo with PUT", async () => {
         const response = await request(app).put(`/api/demos/${demoId}`)
-            .send({title: "New title", description: "New description"});
+            .send({ title: "New title", description: "New description" });
 
         expect(response.status).toBe(200);
         expect(response.body.title).toBe("New title");
@@ -140,14 +148,14 @@ describe("Demo CRUD", () => {
     it("returns 404 when updating a missing demo", async () => {
         services.getDemoById.mockResolvedValue(null);
         const response = await request(app).put(`/api/demos/${missingId}`)
-            .send({title: "New title", description: "New description"});
+            .send({ title: "New title", description: "New description" });
 
         expect(response.status).toBe(404);
     });
 
     it("rejects invalid PUT data", async () => {
         const response = await request(app).put(`/api/demos/${demoId}`)
-            .send({title: "", description: "First draft"});
+            .send({ title: "", description: "First draft" });
 
         expect(response.status).toBe(400);
         expect(demo.save).not.toHaveBeenCalled();

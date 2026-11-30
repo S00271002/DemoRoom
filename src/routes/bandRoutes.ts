@@ -6,7 +6,7 @@ const router = Router({ mergeParams: true });
 
 // base route is "/api/bands"
 
-//creates a new band - only for dev user right now
+//creates a new band for the current user 
 router.post("/", async (req, res) => {
     const result = bandSchema.safeParse(req.body);
 
@@ -18,26 +18,22 @@ router.post("/", async (req, res) => {
     }
 
     const { name } = result.data;
-    const userId = process.env.DEV_USER_ID;
+    const userId = req.session.userId;
 
     if (!userId) {
-        return res.status(500).json({
-            message: "Development user is not configured"
-        });
+        return res.status(401).json({ message: "You are not logged in" });
     }
 
     const band = await createBand(name, userId);
     res.status(201).json(band);
 });
 
-//gets all bands for the dev user - only for dev user right now
+//gets all bands for the current user 
 router.get("/", async (req, res) => {
-    const userId = process.env.DEV_USER_ID;
+    const userId = req.session.userId;
 
     if (!userId) {
-        return res.status(500).json({
-            message: "Development user is not configured"
-        });
+        return res.status(401).json({ message: "You are not logged in" });
     }
 
     const bands = await getBandsByUserId(userId);

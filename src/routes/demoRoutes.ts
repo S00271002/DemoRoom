@@ -32,11 +32,11 @@ router.post("/", audioUpload.single("audio"), async (req, res) => {
         });
     }
 
-    const userId = process.env.DEV_USER_ID;
+    const userId = req.session?.userId;
+
     if (!userId) {
-        //removes the uploaded file if there is no dev user configured
-        await removeUpload(req.file.path); 
-        return res.status(500).json({message: "Development user is not configured"});
+        await removeUpload(req.file.path);
+        return res.status(401).json({ message: "You are not logged in" });
     }
 
     const { title, description, bandId, tempo, key } = result.data; 
