@@ -6,6 +6,7 @@ import { audioUpload } from "../middleware/audioUpload.js";
 import { validateDemoId } from "../middleware/validateDemoId.js";
 import { demoDetailsSchema, demoPatchSchema } from "../validation/demoSchemas.js";
 import { removeUpload } from "../services/demoService.js";
+import type { RequestHandler } from "express";
 
 const router = Router({ mergeParams: true });
 
@@ -15,6 +16,29 @@ router.get("/", async (req, res) => {
     const demos = await getAllDemos();
     res.json(demos);
 });
+
+const requireDemoCreator: RequestHandler<{ id: string }> = async (req, res, next) => { //requires you to be the creator of the demo to make changes 
+    const userId = req.session?.userId;
+
+    if (!userId) {
+        res.status(401).json({ message: "You are not logged in" });
+        return;
+    }
+
+    const demo = await getDemoById(req.params.id);
+
+    if (!demo) {
+        res.status(404).json({ message: "Demo not found" });
+        return;
+    }
+
+    if (demo.userId.toString() !== userId) {
+        res.status(403).json({ message: "Only the demo creator can edit or delete it" });
+        return;
+    }
+
+    next();
+};
 
 //creates a new demo with an initial version
 router.post("/", audioUpload.single("audio"), async (req, res) => {
@@ -86,8 +110,10 @@ router.get<{id: string}>("/:id", validateDemoId, async (req, res) => {
     res.json(demo);
 });
 
+
+
 //updates all of a specific demo's details by its ID
-router.put<{id: string}>("/:id", validateDemoId, async (req, res) => {
+router.put<{id: string}>("/:id", validateDemoId, requireDemoCreator, async (req, res) => {
     //ensures the demo details are valid according to the schema, but doesnt check the bandId since it shouldn't be changed
     const result = demoDetailsSchema.omit({bandId: true}).safeParse(req.body);
     if (!result.success) {
@@ -108,7 +134,7 @@ router.put<{id: string}>("/:id", validateDemoId, async (req, res) => {
 });
 
 //updates a specific demo's details by its ID, but only the fields that are provided in the request body
-router.patch<{id: string}>("/:id", validateDemoId, async (req, res) => {
+router.patch<{id: string}>("/:id", validateDemoId, requireDemoCreator, async (req, res) => {
     const result = demoPatchSchema.safeParse(req.body);
     if (!result.success) {
         return res.status(400).json({message: "Invalid demo changes", errors: result.error.issues});
@@ -125,7 +151,7 @@ router.patch<{id: string}>("/:id", validateDemoId, async (req, res) => {
 });
 
 //deletes a specific demo by its ID
-router.delete<{id: string}>("/:id", validateDemoId, async (req, res) => {
+router.delete<{id: string}>("/:id", validateDemoId, requireDemoCreator, async (req, res) => {
     const deleted = await deleteDemo(req.params.id);
     if (!deleted) {
         return res.status(404).json({message: "Demo not found"});

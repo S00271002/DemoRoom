@@ -34,12 +34,10 @@ router.post<{ id: string, versionId: string }>
     }
 
     const { text: commentText } = result.data;
-    const userId = process.env.DEV_USER_ID;
+    const userId = req.session?.userId;
 
     if (!userId) {
-        return res.status(500).json({
-            message: "Development user is not configured"
-        });
+        return res.status(401).json({ message: "You are not logged in" });
     }
 
     const comment = await createComment(version._id.toString(), userId, commentText); //creates the comment

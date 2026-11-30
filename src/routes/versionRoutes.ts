@@ -6,6 +6,7 @@ import { audioUpload } from "../middleware/audioUpload.js";
 import { unlink } from "node:fs/promises";
 import { validateDemoId } from "../middleware/validateDemoId.js";
 import { validateVersionNumber } from "../middleware/validateVersionNumber.js";
+import { getBandById } from "../services/bandService.js";
 
 const router = Router({ mergeParams: true });
 
@@ -26,50 +27,54 @@ router.get<{ id: string }>("/", validateDemoId, async (req, res) => {
 });
 
 //creates a new version for a specific demo
-router.post<{ id: string }>("/", validateDemoId, audioUpload.single("audio"), async (req, res) => {
-    const demoId = req.params.id;
+router.post<{ id: string }>(
+    "/",
+    validateDemoId,
+    async (req, res, next) => {
+        const userId = req.session?.userId;
 
-    if (typeof demoId !== "string") {
-        if (req.file) {
-            await unlink(req.file.path);
+        if (!userId) {
+            return res.status(401).json({ message: "You are not logged in" });
         }
 
-        return res.status(400).json({
-            message: "Invalid demo ID"
-        });
-    }
+        const demo = await getDemoById(req.params.id);
 
-    const demo = await getDemoById(demoId);
-
-    if (!demo) {
-        if (req.file) {
-            await unlink(req.file.path);
+        if (!demo) {
+            return res.status(404).json({ message: "Demo not found" });
         }
 
-        return res.status(404).json({
-            message: "Demo not found"
-        });
-    }
+        const band = await getBandById(demo.bandId.toString());
 
-    const result = versionSchema.safeParse(req.body);
-
-    if (!result.success || !req.file) {
-        if (req.file) {
-            await unlink(req.file.path);
+        if (!band?.memberIds.some(memberId => memberId.toString() === userId)) {
+            return res.status(403).json({ message: "You must be a member of this band" });
         }
 
-        return res.status(400).json({
-            message: "Recording and change note are required",
-            errors: result.success ? [] : result.error.issues
-        });
+        next();
+    },
+    audioUpload.single("audio"),
+    async (req, res) => {
+        const result = versionSchema.safeParse(req.body);
+
+        if (!result.success || !req.file) {
+            if (req.file) {
+                await unlink(req.file.path);
+            }
+
+            return res.status(400).json({
+                message: "Recording and change note are required",
+                errors: result.success ? [] : result.error.issues
+            });
+        }
+
+        const demoVersion = await createDemoVersion(
+            req.params.id,
+            req.file.path,
+            result.data.changeNote
+        );
+
+        res.status(201).json(demoVersion);
     }
-
-    const { changeNote } = result.data;
-    const audioPath = req.file.path;
-    const demoVersion = await createDemoVersion(demoId, audioPath, changeNote);
-
-    res.status(201).json(demoVersion);
-});
+);
 
 //gets a specific version of a demo by its version number
 router.get<{ id: string, versionId: string }>("/:versionId", validateDemoId, validateVersionNumber, async (req, res) => {

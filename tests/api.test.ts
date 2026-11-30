@@ -66,6 +66,7 @@ beforeEach(() => {
 
     demo = {
         _id: demoId,
+        bandId,
         title: "Guitar idea",
         description: "First draft",
         save: vi.fn().mockResolvedValue(undefined),
