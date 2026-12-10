@@ -1,23 +1,19 @@
 import { Router } from "express";
-import { createDemo, deleteDemo, getAllDemos, getDemoById } from "../services/demoService.js";
-import { createDemoVersion } from "../services/demoVersionService.js";
-import { getBandById } from "../services/bandService.js";
+import { DemoService } from "../services/demoService.js";
 import { audioUpload } from "../middleware/audioUpload.js";
 import { validate } from "../middleware/validate.middleware.js";
 import { demoParamsSchema, updateDemoSchema, demoPatchSchema } from "../models/demoModel.js";
-import { removeUpload } from "../services/demoService.js";
 import type { RequestHandler } from "express";
-import {DemoController} from "../controllers/demo.ts";
+import { DemoController } from "../controllers/demo.js";
+
+const demoService = new DemoService();
 
 const demoController = new DemoController();
 const router = Router({ mergeParams: true });
 
 // base route is "/api/demos"
 
-router.get("/", async (req, res) => {
-    const demos = await getAllDemos();
-    res.json(demos);
-});
+router.get("/", demoController.getAllDemos);
 
 const requireDemoCreator: RequestHandler<{ id: string }> = async (req, res, next) => { //requires you to be the creator of the demo to make changes 
     const userId = req.session?.userId;
@@ -27,7 +23,7 @@ const requireDemoCreator: RequestHandler<{ id: string }> = async (req, res, next
         return;
     }
 
-    const demo = await getDemoById(req.params.id);
+    const demo = await demoService.getDemoById(req.params.id);
 
     if (!demo) {
         res.status(404).json({ message: "Demo not found" });
@@ -43,14 +39,11 @@ const requireDemoCreator: RequestHandler<{ id: string }> = async (req, res, next
 };
 
 //creates a new demo with an initial version
-router.post("/", audioUpload.single("audio"), async (req, res) => {
-    
-    }
-});
+router.post("/", audioUpload.single("audio"), demoController.createDemo);
 
 //gets a specific demo by its ID
 router.get<{id: string}>("/:id", validate(demoParamsSchema, "Invalid demo ID"), async (req, res) => {
-    const demo = await getDemoById(req.params.id);
+    const demo = await demoService.getDemoById(req.params.id);
     if (!demo) {
         return res.status(404).json({message: "Demo not found"});
     }
@@ -67,7 +60,7 @@ router.put<{id: string}>("/:id", validate(demoParamsSchema, "Invalid demo ID"), 
         return res.status(400).json({message: "Invalid demo details", errors: result.error.issues});
     }
 
-    const demo = await getDemoById(req.params.id);
+    const demo = await demoService.getDemoById(req.params.id);
     if (!demo) {
         return res.status(404).json({message: "Demo not found"});
     }
@@ -87,7 +80,7 @@ router.patch<{id: string}>("/:id", validate(demoParamsSchema, "Invalid demo ID")
         return res.status(400).json({message: "Invalid demo changes", errors: result.error.issues});
     }
 
-    const demo = await getDemoById(req.params.id);
+    const demo = await demoService.getDemoById(req.params.id);
     if (!demo) {
         return res.status(404).json({message: "Demo not found"});
     }
@@ -99,7 +92,7 @@ router.patch<{id: string}>("/:id", validate(demoParamsSchema, "Invalid demo ID")
 
 //deletes a specific demo by its ID
 router.delete<{id: string}>("/:id", validate(demoParamsSchema, "Invalid demo ID"), requireDemoCreator, async (req, res) => {
-    const deleted = await deleteDemo(req.params.id);
+    const deleted = await demoService.deleteDemo(req.params.id);
     if (!deleted) {
         return res.status(404).json({message: "Demo not found"});
     }

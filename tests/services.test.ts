@@ -3,8 +3,11 @@ import { DemoModel } from "../src/models/demoModel.js";
 import { DemoVersionModel } from "../src/models/demoVersionModel.js";
 import { CommentModel } from "../src/models/commentModel.js";
 import { unlink } from "node:fs/promises";
-import { createDemoVersion } from "../src/services/demoVersionService.js";
-import { deleteDemo } from "../src/services/demoService.js";
+import { DemoVersionService } from "../src/services/demoVersionService.js";
+import { DemoService } from "../src/services/demoService.js";
+
+const demoVersionService = new DemoVersionService();
+const demoService = new DemoService();
 
 // Models and file deletion are mocked so the tests leave real data untouched.
 vi.mock("../src/models/demoModel.js", () => ({
@@ -53,7 +56,7 @@ beforeEach(() => {
 
 describe("Demo services", () => {
     it("creates version 1 and makes it the current recording", async () => {
-        const version = await createDemoVersion(demoId, "uploads/first.mp3", "Initial version");
+        const version = await demoVersionService.createDemoVersion(demoId, "uploads/first.mp3", "Initial version");
 
         expect(version.versionNumber).toBe(1);
         expect(version.demoId).toBe(demoId);
@@ -66,7 +69,7 @@ describe("Demo services", () => {
     it("creates version 2 when version 1 already exists", async () => {
         latestVersion.mockResolvedValue({ versionNumber: 1 });
 
-        const version = await createDemoVersion(demoId, "uploads/second.mp3", "Added chorus");
+        const version = await demoVersionService.createDemoVersion(demoId, "uploads/second.mp3", "Added chorus");
 
         expect(version.versionNumber).toBe(2);
         expect(version.changeNote).toBe("Added chorus");
@@ -78,7 +81,7 @@ describe("Demo services", () => {
             { _id: versionId, audioPath: "uploads/first.mp3" }
         ]);
 
-        const deleted = await deleteDemo(demoId);
+        const deleted = await demoService.deleteDemo(demoId);
 
         expect(deleted).toBe(true);
         expect(CommentModel.deleteMany).toHaveBeenCalledWith({

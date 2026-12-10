@@ -18,19 +18,25 @@ const services = vi.hoisted(() => ({
 }));
 
 vi.mock("../src/services/demoService.js", () => ({
-    getAllDemos: services.getAllDemos,
-    getDemoById: services.getDemoById,
-    createDemo: services.createDemo,
-    removeUpload: services.removeUpload,
-    deleteDemo: services.deleteDemo
+    DemoService: class {
+        getAllDemos = services.getAllDemos;
+        getDemoById = services.getDemoById;
+        createDemo = services.createDemo;
+        removeUpload = services.removeUpload;
+        deleteDemo = services.deleteDemo;
+    }
 }));
 
 vi.mock("../src/services/demoVersionService.js", () => ({
-    createDemoVersion: services.createDemoVersion
+    DemoVersionService: class {
+        createDemoVersion = services.createDemoVersion;
+    }
 }));
 
 vi.mock("../src/services/bandService.js", () => ({
-    getBandById: services.getBandById
+    BandService: class {
+        findBandById = services.getBandById;
+    }
 }));
 
 // Upload fixtures go in a temporary folder, away from real recordings.

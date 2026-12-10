@@ -2,7 +2,9 @@ import "dotenv/config";
 import mongoose from "mongoose";
 import { connectDatabase } from "../config/database.js";
 import { UserModel } from "../models/userModel.js";
-import { hashPassword } from "../services/passwordService.js";
+import { PasswordService } from "../services/passwordService.js";
+
+const passwordService = new PasswordService();
 
 // this is only run once to create a development user for testing purposes
 async function createDevUser(): Promise<void> {
@@ -22,7 +24,7 @@ async function createDevUser(): Promise<void> {
         return;
     }
 
-    const passwordHash = await hashPassword(password);
+    const passwordHash = await passwordService.hashPassword(password);
 
     const user = await UserModel.create({
         username: "DemoRoom Developer",

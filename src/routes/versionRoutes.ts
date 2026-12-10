@@ -1,12 +1,16 @@
 import { versionParamsSchema, versionSchema } from "../models/demoVersionModel.js";
 import { Router } from "express";
-import { getDemoById } from "../services/demoService.js";
-import { getVersionsByDemoId, createDemoVersion, getVersionById } from "../services/demoVersionService.js";
+import { DemoService } from "../services/demoService.js";
+import { DemoVersionService } from "../services/demoVersionService.js";
 import { audioUpload } from "../middleware/audioUpload.js";
 import { unlink } from "node:fs/promises";
 import { validate } from "../middleware/validate.middleware.js";
 import { demoParamsSchema } from "../models/demoModel.js";
-import { getBandById } from "../services/bandService.js";
+import { BandService } from "../services/bandService.js";
+
+const demoService = new DemoService();
+const demoVersionService = new DemoVersionService();
+const bandService = new BandService();
 
 const router = Router({ mergeParams: true });
 
@@ -14,7 +18,7 @@ const router = Router({ mergeParams: true });
 
 //gets all versions for a specific demo
 router.get<{ id: string }>("/", validate(demoParamsSchema, "Invalid demo ID"), async (req, res) => {
-    const demo = await getDemoById(req.params.id);
+    const demo = await demoService.getDemoById(req.params.id);
 
     if (!demo) {
         return res.status(404).json({
@@ -22,7 +26,7 @@ router.get<{ id: string }>("/", validate(demoParamsSchema, "Invalid demo ID"), a
         });
     }
 
-    const versions = await getVersionsByDemoId(demo._id.toString());
+    const versions = await demoVersionService.getVersionsByDemoId(demo._id.toString());
     res.json(versions);
 });
 
@@ -37,13 +41,13 @@ router.post<{ id: string }>(
             return res.status(401).json({ message: "You are not logged in" });
         }
 
-        const demo = await getDemoById(req.params.id);
+        const demo = await demoService.getDemoById(req.params.id);
 
         if (!demo) {
             return res.status(404).json({ message: "Demo not found" });
         }
 
-        const band = await getBandById(demo.bandId.toString());
+        const band = await bandService.findBandById(demo.bandId.toString());
 
         if (!band?.memberIds.some(memberId => memberId.toString() === userId)) {
             return res.status(403).json({ message: "You must be a member of this band" });
@@ -66,7 +70,7 @@ router.post<{ id: string }>(
             });
         }
 
-        const demoVersion = await createDemoVersion(
+        const demoVersion = await demoVersionService.createDemoVersion(
             req.params.id,
             req.file.path,
             result.data.changeNote
@@ -80,7 +84,7 @@ router.post<{ id: string }>(
 router.get<{ id: string, versionId: string }>("/:versionId", validate(demoParamsSchema, "Invalid demo ID"), validate(versionParamsSchema, "Version number must be a positive integer"), async (req, res) => {
     const demoId = req.params.id;
     const versionId = Number(req.params.versionId);
-    const demo = await getDemoById(demoId);
+    const demo = await demoService.getDemoById(demoId);
 
     if (!demo) {
         return res.status(404).json({
@@ -88,7 +92,7 @@ router.get<{ id: string, versionId: string }>("/:versionId", validate(demoParams
         });
     }
 
-    const version = await getVersionById(demoId, versionId);
+    const version = await demoVersionService.getVersionById(demoId, versionId);
 
     if (!version) {
         return res.status(404).json({
@@ -103,7 +107,7 @@ router.get<{ id: string, versionId: string }>("/:versionId", validate(demoParams
 router.get<{ id: string, versionId: string }>("/:versionId/audio", validate(demoParamsSchema, "Invalid demo ID"), validate(versionParamsSchema, "Version number must be a positive integer"), async (req, res) => {
     const demoId = req.params.id;
     const versionId = Number(req.params.versionId);
-    const version = await getVersionById(demoId, versionId);
+    const version = await demoVersionService.getVersionById(demoId, versionId);
 
     if (!version) {
         return res.status(404).json({

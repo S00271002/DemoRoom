@@ -18,11 +18,15 @@ export class BandService {
 
     //gets a specific band by its ID
     async getBandById(id: string): Promise<HydratedDocument<IBand>> {
-        const band = await BandModel.findById(id);
+        const band = await this.findBandById(id);
         if (!band) {
             throw new NotFoundError("Band not found");
         }
         return band;
+    }
+
+    async findBandById(id: string) {
+        return await BandModel.findById(id);
     }
 
     //gets all bands that a specific user is a member of

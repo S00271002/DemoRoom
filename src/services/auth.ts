@@ -10,7 +10,7 @@ export class AuthService {
     createToken(payload: TokenPayload): string {
         return jwt.sign(payload, env.jwtSecret, {
             algorithm: "HS256",
-            expiresIn: env.jwtExpiresIn as jwt.SignOptions["expiresIn"]
+            expiresIn: env.jwtExpiresIn as NonNullable<jwt.SignOptions["expiresIn"]>
         });
     }
 

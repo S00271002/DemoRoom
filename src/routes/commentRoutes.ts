@@ -1,10 +1,13 @@
 import { createCommentSchema } from "../models/commentModel.js";
 import { Router } from "express";
-import { getVersionById } from "../services/demoVersionService.js";
-import { createComment, getCommentsByVersionId } from "../services/commentService.js";
+import { DemoVersionService } from "../services/demoVersionService.js";
+import { CommentService } from "../services/commentService.js";
 import { versionParamsSchema } from "../models/demoVersionModel.js";
 import { validate } from "../middleware/validate.middleware.js";
 import { demoParamsSchema } from "../models/demoModel.js";
+
+const demoVersionService = new DemoVersionService();
+const commentService = new CommentService();
 
 const router = Router({ mergeParams: true });
 
@@ -17,7 +20,7 @@ router.post<{ id: string, versionId: string }>
 
     const versionId = Number(req.params.versionId); //version id is passed in the url - have to convert to a number for validation
     const demoId = req.params.id;
-    const version = await getVersionById(demoId, versionId);
+    const version = await demoVersionService.getVersionById(demoId, versionId);
 
     if (!version) {
         return res.status(404).json({
@@ -41,7 +44,7 @@ router.post<{ id: string, versionId: string }>
         return res.status(401).json({ message: "You are not logged in" });
     }
 
-    const comment = await createComment(version._id.toString(), userId, commentText); //creates the comment
+    const comment = await commentService.createComment(version._id.toString(), userId, commentText); //creates the comment
     res.status(201).json(comment); //sends the created comment back to the client
 });
 
@@ -49,7 +52,7 @@ router.post<{ id: string, versionId: string }>
 router.get<{ id: string, versionId: string }>("/", validate(demoParamsSchema, "Invalid demo ID"), validate(versionParamsSchema, "Version number must be a positive integer"), async (req, res) => {
     const versionId = Number(req.params.versionId);
     const demoId = req.params.id;
-    const version = await getVersionById(demoId, versionId);
+    const version = await demoVersionService.getVersionById(demoId, versionId);
 
     if (!version) {
         return res.status(404).json({
@@ -57,7 +60,7 @@ router.get<{ id: string, versionId: string }>("/", validate(demoParamsSchema, "I
         });
     }
 
-    const comments = await getCommentsByVersionId(version._id.toString());
+    const comments = await commentService.getCommentsByVersionId(version._id.toString());
     res.json(comments);
 });
 

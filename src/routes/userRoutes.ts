@@ -1,8 +1,11 @@
 import { registrationSchema, loginSchema } from "../models/userModel.js";
 import { Router } from "express";
-import { createUser, getUserByEmail, getUserForLogin, getUserById } from "../services/userService.js";
-import { verifyPassword } from "../services/passwordService.js";
+import { UserService } from "../services/userService.js";
+import { PasswordService } from "../services/passwordService.js";
 import { AuthService } from "../services/auth.js";
+
+const userService = new UserService();
+const passwordService = new PasswordService();
 
 const router = Router({ mergeParams: true });
 const authService = new AuthService();
@@ -28,14 +31,14 @@ router.post("/register", async (req, res) => {
 
     const { username, email, password } = result.data;
     
-    const existingUser = await getUserByEmail(email); //checks if the email is already registered
+    const existingUser = await userService.getUserByEmail(email); //checks if the email is already registered
     if (existingUser) {
         return res.status(409).json({
             message: "Email is already registered"
         });
     }
 
-    const user = await createUser(username, email, password);
+    const user = await userService.createUser(username, email, password);
     res.status(201).json(user);
 });
 
@@ -51,7 +54,7 @@ router.post("/login", async (req, res, next) => {
     }
 
     const { email, password } = result.data;
-    const user = await getUserForLogin(email);
+    const user = await userService.getUserForLogin(email);
     if (!user) {
         return res.status(401).json({
             message: "Invalid email or password"
@@ -59,7 +62,7 @@ router.post("/login", async (req, res, next) => {
     }
 
     //verifies the provided password against the stored password hash
-    const passwordMatches = await verifyPassword(user.passwordHash, password);
+    const passwordMatches = await passwordService.verifyPassword(user.passwordHash, password);
     if (!passwordMatches) {
         return res.status(401).json({
             message: "Invalid email or password"
@@ -97,7 +100,7 @@ router.get("/me", async (req, res) => {
         return res.status(401).json({ message: "You are not logged in" });
     }
 
-    const user = await getUserById(userId);
+    const user = await userService.getUserById(userId);
 
     if (!user) {
         return res.status(401).json({ message: "You are not logged in" });
