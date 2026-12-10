@@ -1,6 +1,13 @@
-import { Schema, model } from "mongoose";
+import { Schema, model, type Types } from "mongoose";
+import { z } from "zod";
 
-const commentSchema = new Schema({
+export const createCommentSchema = z.object({
+    body: z.object({
+        text: z.string().trim().min(1).max(5000)
+    })
+});
+
+const commentSchema = new Schema<IComment>({
     versionId: {
         type: Schema.Types.ObjectId,
         ref: "DemoVersion",
@@ -19,4 +26,10 @@ const commentSchema = new Schema({
 
 }, { timestamps: true });
 
-export const CommentModel = model("Comment", commentSchema);
+export interface IComment {
+    versionId: Types.ObjectId;
+    userId: Types.ObjectId;
+    text: string;
+}
+
+export const CommentModel = model<IComment>("Comment", commentSchema);

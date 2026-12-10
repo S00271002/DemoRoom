@@ -1,6 +1,32 @@
-import { Schema, model } from "mongoose";
+import { Schema, model, type Types } from "mongoose";
+import { z } from "zod";
+import { objectIdSchema } from "../validation/demoSchemas.js";
 
-const demoSchema = new Schema({
+export const demoParamsSchema = z.object({
+    params: z.object({ id: objectIdSchema })
+});
+
+export const demoDetailsSchema = z.object({
+    body: z.object({
+        title: z.string().trim().min(1).max(200),
+        description: z.string().trim().min(1).max(5000),
+        bandId: objectIdSchema,
+        tempo: z.number().min(1).max(400).optional(),
+        key: z.string().trim().max(30).optional()
+    })
+});
+
+export const updateDemoSchema = z.object({
+    body: demoDetailsSchema.shape.body.omit({ bandId: true })
+});
+
+export const demoPatchSchema = z.object({
+    body: updateDemoSchema.shape.body
+        .partial()
+        .refine((value) => Object.keys(value).length > 0, "At least one field is required")
+});
+
+const demoSchema = new Schema<IDemo>({
     title: {
         type: String,
         required: true,
@@ -12,9 +38,9 @@ const demoSchema = new Schema({
         trim: true
     },
     bandId: {
-    type: Schema.Types.ObjectId,
-    ref: "Band",
-    required: true
+        type: Schema.Types.ObjectId,
+        ref: "Band",
+        required: true
     },
     tempo: {
         type: Number,
@@ -36,4 +62,14 @@ const demoSchema = new Schema({
     }
 }, { timestamps: true });
 
-export const DemoModel = model("Demo", demoSchema);
+export interface IDemo {
+    title: string;
+    description: string;
+    bandId: Types.ObjectId;
+    tempo?: number | null;
+    key?: string | null;
+    userId: Types.ObjectId;
+    currentVersionId: Types.ObjectId | null;
+}
+
+export const DemoModel = model<IDemo>("Demo", demoSchema);

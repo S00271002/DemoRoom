@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import {createDemo, deleteDemo, demoService, getDemoById, removeUpload} from "../services/demoService.ts";
-import { demoDetailsSchema } from "../validation/demoSchemas.js";
+import { demoDetailsSchema } from "../models/demoModel.js";
 import { getBandById } from "../services/bandService.js";
 import { createDemoVersion } from "../services/demoVersionService.js";
 
@@ -24,7 +24,7 @@ export class DemoController {
         try{
 
             const body = req.body ?? {};
-            const result = demoDetailsSchema.safeParse({ //ensures the demo details are valid according to the schema
+            const result = demoDetailsSchema.shape.body.safeParse({ //ensures the demo details are valid according to the schema
                 ...body,
                 tempo: body.tempo ? Number(body.tempo) : undefined
             });

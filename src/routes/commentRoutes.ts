@@ -1,9 +1,10 @@
-import { commentSchema } from "../validation/demoSchemas.js";
+import { createCommentSchema } from "../models/commentModel.js";
 import { Router } from "express";
 import { getVersionById } from "../services/demoVersionService.js";
 import { createComment, getCommentsByVersionId } from "../services/commentService.js";
-import { validateVersionNumber } from "../middleware/validateVersionNumber.js";
-import { validateDemoId } from "../middleware/validateDemoId.js";
+import { versionParamsSchema } from "../models/demoVersionModel.js";
+import { validate } from "../middleware/validate.middleware.js";
+import { demoParamsSchema } from "../models/demoModel.js";
 
 const router = Router({ mergeParams: true });
 
@@ -12,7 +13,7 @@ const router = Router({ mergeParams: true });
 
 //creates a new comment for a specific version of a demo
 router.post<{ id: string, versionId: string }>
-    ("/", validateDemoId, validateVersionNumber, async (req, res) => {
+    ("/", validate(demoParamsSchema, "Invalid demo ID"), validate(versionParamsSchema, "Version number must be a positive integer"), async (req, res) => {
 
     const versionId = Number(req.params.versionId); //version id is passed in the url - have to convert to a number for validation
     const demoId = req.params.id;
@@ -24,7 +25,7 @@ router.post<{ id: string, versionId: string }>
         });
     }
 
-    const result = commentSchema.safeParse(req.body); //ensures the comment is valid according to the schema
+    const result = createCommentSchema.shape.body.safeParse(req.body); //ensures the comment is valid according to the schema
     
     if (!result.success) {
         return res.status(400).json({
@@ -45,7 +46,7 @@ router.post<{ id: string, versionId: string }>
 });
 
 //gets all comments for a specific version of a demo
-router.get<{ id: string, versionId: string }>("/", validateDemoId, validateVersionNumber, async (req, res) => {
+router.get<{ id: string, versionId: string }>("/", validate(demoParamsSchema, "Invalid demo ID"), validate(versionParamsSchema, "Version number must be a positive integer"), async (req, res) => {
     const versionId = Number(req.params.versionId);
     const demoId = req.params.id;
     const version = await getVersionById(demoId, versionId);

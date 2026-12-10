@@ -1,11 +1,22 @@
 import type { ErrorRequestHandler } from "express";
 import mongoose from "mongoose";
 import multer from "multer";
+import { NotFoundError, ValidationError } from "../utils/apperrors.js";
 
 //gets the error and returns a HTTP status code and response message based on the type of error
 export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
     if (res.headersSent) {
         next(error);
+        return;
+    }
+
+    if (error instanceof ValidationError) {
+        res.status(400).json({ message: error.message, errors: error.issues });
+        return;
+    }
+
+    if (error instanceof NotFoundError) {
+        res.status(404).json({ message: error.message });
         return;
     }
 

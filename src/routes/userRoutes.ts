@@ -1,4 +1,4 @@
-import { registrationSchema, loginSchema } from "../validation/demoSchemas.js";
+import { registrationSchema, loginSchema } from "../models/userModel.js";
 import { Router } from "express";
 import { createUser, getUserByEmail, getUserForLogin, getUserById } from "../services/userService.js";
 import { verifyPassword } from "../services/passwordService.js";
@@ -17,7 +17,7 @@ declare module "express-session" {
 
 //register route for user registration
 router.post("/register", async (req, res) => {
-    const result = registrationSchema.safeParse(req.body);
+    const result = registrationSchema.shape.body.safeParse(req.body);
 
     if (!result.success) {
         return res.status(400).json({
@@ -41,7 +41,7 @@ router.post("/register", async (req, res) => {
 
 //login route for user authentication
 router.post("/login", async (req, res, next) => {
-    const result = loginSchema.safeParse(req.body);
+    const result = loginSchema.shape.body.safeParse(req.body);
 
     if (!result.success) {
         return res.status(400).json({

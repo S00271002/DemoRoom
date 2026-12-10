@@ -1,30 +1,25 @@
-import { z } from 'zod';
-import { Request, Response, NextFunction } from 'express';
-import { ValidationError } from '../utils/apperrors';
+import type { RequestHandler } from "express";
+import type { ZodObject } from "zod";
+import { ValidationError } from "../utils/apperrors.js";
 
-
-export const validate = (schema: z.ZodObject<any>) => (
-  req: Request,
-  _res: Response,
-  next: NextFunction
-): void => {
-
-
-  const validation = schema.safeParse({
-      body: req.body,
-      params: req.params,
-      query: req.query
+export const validate = (
+    schema: ZodObject,
+    message = "Validation failed"
+): RequestHandler => (req, _res, next) => {
+    const validation = schema.safeParse({
+        body: req.body,
+        params: req.params,
+        query: req.query
     });
 
-  if (!validation.success) {
+    if (!validation.success) {
+        next(new ValidationError(message, validation.error.issues));
+        return;
+    }
 
-    next(new ValidationError('Validation failed',
-      validation.error.issues));
-    return;
-  }
+    if ("body" in validation.data) {
+        req.body = validation.data.body;
+    }
 
-  req.body = validation.data.body;
-
-
-  next();
+    next();
 };

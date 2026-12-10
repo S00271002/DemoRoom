@@ -1,6 +1,6 @@
 import type { HydratedDocument } from "mongoose";
 import { BandModel, type IBand } from "../models/bandModel.js";
-import { NotFoundError } from '../utils/apperrors';
+import { NotFoundError } from "../utils/apperrors.js";
 
 
 export class BandService {

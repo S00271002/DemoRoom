@@ -1,6 +1,24 @@
 import { Schema, model } from "mongoose";
+import { z } from "zod";
 
-const userSchema = new Schema({
+const emailSchema = z.string().trim().toLowerCase().pipe(z.email());
+
+export const registrationSchema = z.object({
+    body: z.object({
+        username: z.string().trim().min(1).max(100),
+        email: emailSchema,
+        password: z.string().min(15).max(256)
+    })
+});
+
+export const loginSchema = z.object({
+    body: z.object({
+        email: emailSchema,
+        password: z.string().min(1).max(256)
+    })
+});
+
+const userSchema = new Schema<IUser>({
     username: {
         type: String,
         required: true,
@@ -20,4 +38,10 @@ const userSchema = new Schema({
     }
 }, { timestamps: true });
 
-export const UserModel = model("User", userSchema);
+export interface IUser {
+    username: string;
+    email: string;
+    passwordHash: string;
+}
+
+export const UserModel = model<IUser>("User", userSchema);

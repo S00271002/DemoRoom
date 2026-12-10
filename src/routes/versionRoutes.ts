@@ -1,11 +1,11 @@
-import { versionSchema } from "../validation/demoSchemas.js";
+import { versionParamsSchema, versionSchema } from "../models/demoVersionModel.js";
 import { Router } from "express";
 import { getDemoById } from "../services/demoService.js";
 import { getVersionsByDemoId, createDemoVersion, getVersionById } from "../services/demoVersionService.js";
 import { audioUpload } from "../middleware/audioUpload.js";
 import { unlink } from "node:fs/promises";
-import { validateDemoId } from "../middleware/validateDemoId.js";
-import { validateVersionNumber } from "../middleware/validateVersionNumber.js";
+import { validate } from "../middleware/validate.middleware.js";
+import { demoParamsSchema } from "../models/demoModel.js";
 import { getBandById } from "../services/bandService.js";
 
 const router = Router({ mergeParams: true });
@@ -13,7 +13,7 @@ const router = Router({ mergeParams: true });
 // base route is "/api/versions"
 
 //gets all versions for a specific demo
-router.get<{ id: string }>("/", validateDemoId, async (req, res) => {
+router.get<{ id: string }>("/", validate(demoParamsSchema, "Invalid demo ID"), async (req, res) => {
     const demo = await getDemoById(req.params.id);
 
     if (!demo) {
@@ -29,7 +29,7 @@ router.get<{ id: string }>("/", validateDemoId, async (req, res) => {
 //creates a new version for a specific demo
 router.post<{ id: string }>(
     "/",
-    validateDemoId,
+    validate(demoParamsSchema, "Invalid demo ID"),
     async (req, res, next) => {
         const userId = req.session?.userId;
 
@@ -53,7 +53,7 @@ router.post<{ id: string }>(
     },
     audioUpload.single("audio"),
     async (req, res) => {
-        const result = versionSchema.safeParse(req.body);
+        const result = versionSchema.shape.body.safeParse(req.body);
 
         if (!result.success || !req.file) {
             if (req.file) {
@@ -77,7 +77,7 @@ router.post<{ id: string }>(
 );
 
 //gets a specific version of a demo by its version number
-router.get<{ id: string, versionId: string }>("/:versionId", validateDemoId, validateVersionNumber, async (req, res) => {
+router.get<{ id: string, versionId: string }>("/:versionId", validate(demoParamsSchema, "Invalid demo ID"), validate(versionParamsSchema, "Version number must be a positive integer"), async (req, res) => {
     const demoId = req.params.id;
     const versionId = Number(req.params.versionId);
     const demo = await getDemoById(demoId);
@@ -100,7 +100,7 @@ router.get<{ id: string, versionId: string }>("/:versionId", validateDemoId, val
 });
 
 //gets the audio file for a specific version of a demo
-router.get<{ id: string, versionId: string }>("/:versionId/audio", validateDemoId, validateVersionNumber, async (req, res) => {
+router.get<{ id: string, versionId: string }>("/:versionId/audio", validate(demoParamsSchema, "Invalid demo ID"), validate(versionParamsSchema, "Version number must be a positive integer"), async (req, res) => {
     const demoId = req.params.id;
     const versionId = Number(req.params.versionId);
     const version = await getVersionById(demoId, versionId);
