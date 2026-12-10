@@ -2,8 +2,10 @@ import { registrationSchema, loginSchema } from "../validation/demoSchemas.js";
 import { Router } from "express";
 import { createUser, getUserByEmail, getUserForLogin, getUserById } from "../services/userService.js";
 import { verifyPassword } from "../services/passwordService.js";
+import { AuthService } from "../services/auth.js";
 
 const router = Router({ mergeParams: true });
+const authService = new AuthService();
 
 declare module "express-session" {
     interface SessionData {
@@ -72,10 +74,18 @@ router.post("/login", async (req, res, next) => {
         const userId = user._id.toString();
         req.session.userId = userId;
 
-        res.json({
-            id: userId,
-            username: user.username,
+        const token = authService.createToken({
+            sub: userId,
             email: user.email
+        });
+
+        res.status(200).json({
+            token,
+            user: {
+                id: userId,
+                username: user.username,
+                email: user.email
+            }
         });
     });
 });

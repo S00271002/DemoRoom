@@ -23,9 +23,6 @@ export const commentSchema = z.object({
     text: z.string().trim().min(1).max(5000)
 });
 
-export const bandSchema = z.object({
-    name: z.string().trim().min(1).max(200)
-});
 
 //validates that a string is a valid email address, and trims whitespace and converts to lowercase
 const emailSchema = z.string().trim().toLowerCase().pipe(z.email()); //

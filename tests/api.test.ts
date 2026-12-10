@@ -67,6 +67,7 @@ beforeEach(() => {
     demo = {
         _id: demoId,
         bandId,
+        userId,
         title: "Guitar idea",
         description: "First draft",
         save: vi.fn().mockResolvedValue(undefined),
@@ -130,9 +131,10 @@ describe("Demo CRUD", () => {
         expect(response.body.title).toBe("Guitar idea");
     });
 
-    it("returns 404 when a demo cannot be found", async () => {
+    it("returns 404 when deleting a missing demo", async () => {
         services.getDemoById.mockResolvedValue(null);
-        const response = await request(app).get(`/api/demos/${missingId}`);
+
+        const response = await request(app).delete(`/api/demos/${missingId}`);
 
         expect(response.status).toBe(404);
     });
