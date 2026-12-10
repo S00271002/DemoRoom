@@ -1,3 +1,4 @@
+import { authenticateJWT } from "../middleware/auth.middleware.js";
 import { Router } from "express";
 import { DemoService } from "../services/demoService.js";
 import { audioUpload } from "../middleware/audioUpload.js";
@@ -16,12 +17,7 @@ const router = Router({ mergeParams: true });
 router.get("/", demoController.getAllDemos);
 
 const requireDemoCreator: RequestHandler<{ id: string }> = async (req, res, next) => { //requires you to be the creator of the demo to make changes 
-    const userId = req.session?.userId;
-
-    if (!userId) {
-        res.status(401).json({ message: "You are not logged in" });
-        return;
-    }
+    const userId = req.user!.sub;
 
     const demo = await demoService.getDemoById(req.params.id);
 
@@ -39,7 +35,7 @@ const requireDemoCreator: RequestHandler<{ id: string }> = async (req, res, next
 };
 
 //creates a new demo with an initial version
-router.post("/", audioUpload.single("audio"), demoController.createDemo);
+router.post("/", authenticateJWT, audioUpload.single("audio"), demoController.createDemo);
 
 //gets a specific demo by its ID
 router.get<{id: string}>("/:id", validate(demoParamsSchema, "Invalid demo ID"), async (req, res) => {
@@ -53,7 +49,7 @@ router.get<{id: string}>("/:id", validate(demoParamsSchema, "Invalid demo ID"), 
 
 
 //updates all of a specific demo's details by its ID
-router.put<{id: string}>("/:id", validate(demoParamsSchema, "Invalid demo ID"), requireDemoCreator, async (req, res) => {
+router.put<{id: string}>("/:id", authenticateJWT, validate(demoParamsSchema, "Invalid demo ID"), requireDemoCreator, async (req, res) => {
     //ensures the demo details are valid according to the schema, but doesnt check the bandId since it shouldn't be changed
     const result = updateDemoSchema.shape.body.safeParse(req.body);
     if (!result.success) {
@@ -74,7 +70,7 @@ router.put<{id: string}>("/:id", validate(demoParamsSchema, "Invalid demo ID"), 
 });
 
 //updates a specific demo's details by its ID, but only the fields that are provided in the request body
-router.patch<{id: string}>("/:id", validate(demoParamsSchema, "Invalid demo ID"), requireDemoCreator, async (req, res) => {
+router.patch<{id: string}>("/:id", authenticateJWT, validate(demoParamsSchema, "Invalid demo ID"), requireDemoCreator, async (req, res) => {
     const result = demoPatchSchema.shape.body.safeParse(req.body);
     if (!result.success) {
         return res.status(400).json({message: "Invalid demo changes", errors: result.error.issues});
@@ -91,7 +87,7 @@ router.patch<{id: string}>("/:id", validate(demoParamsSchema, "Invalid demo ID")
 });
 
 //deletes a specific demo by its ID
-router.delete<{id: string}>("/:id", validate(demoParamsSchema, "Invalid demo ID"), requireDemoCreator, async (req, res) => {
+router.delete<{id: string}>("/:id", authenticateJWT, validate(demoParamsSchema, "Invalid demo ID"), requireDemoCreator, async (req, res) => {
     const deleted = await demoService.deleteDemo(req.params.id);
     if (!deleted) {
         return res.status(404).json({message: "Demo not found"});

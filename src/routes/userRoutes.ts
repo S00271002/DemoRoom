@@ -1,3 +1,4 @@
+import { authenticateJWT } from "../middleware/auth.middleware.js";
 import { registrationSchema, loginSchema } from "../models/userModel.js";
 import { Router } from "express";
 import { UserService } from "../services/userService.js";
@@ -9,12 +10,6 @@ const passwordService = new PasswordService();
 
 const router = Router({ mergeParams: true });
 const authService = new AuthService();
-
-declare module "express-session" {
-    interface SessionData {
-        userId?: string;
-    }
-}
 
 // base route is "/api/users"
 
@@ -43,7 +38,7 @@ router.post("/register", async (req, res) => {
 });
 
 //login route for user authentication
-router.post("/login", async (req, res, next) => {
+router.post("/login", async (req, res) => {
     const result = loginSchema.shape.body.safeParse(req.body);
 
     if (!result.success) {
@@ -69,38 +64,17 @@ router.post("/login", async (req, res, next) => {
         });
     }
 
-    req.session.regenerate((error) => { //creates a fresh session Id
-        if (error) {
-            return next(error);
-        }
+    const userId = user._id.toString();
+    const token = authService.createToken({ sub: userId, email: user.email });
 
-        const userId = user._id.toString();
-        req.session.userId = userId;
-
-        const token = authService.createToken({
-            sub: userId,
-            email: user.email
-        });
-
-        res.status(200).json({
-            token,
-            user: {
-                id: userId,
-                username: user.username,
-                email: user.email
-            }
-        });
+    res.status(200).json({
+        token,
+        user: { id: userId, username: user.username, email: user.email }
     });
 });
 
-router.get("/me", async (req, res) => {
-    const userId = req.session.userId;
-
-    if (!userId) {
-        return res.status(401).json({ message: "You are not logged in" });
-    }
-
-    const user = await userService.getUserById(userId);
+router.get("/me", authenticateJWT, async (req, res) => {
+    const user = await userService.getUserById(req.user!.sub);
 
     if (!user) {
         return res.status(401).json({ message: "You are not logged in" });
@@ -110,17 +84,6 @@ router.get("/me", async (req, res) => {
         id: user._id.toString(),
         username: user.username,
         email: user.email
-    });
-});
-
-router.post("/logout", (req, res, next) => {
-    req.session.destroy((error) => {
-        if (error) {
-            return next(error);
-        }
-
-        res.clearCookie("connect.sid");
-        res.status(204).end();
     });
 });
 

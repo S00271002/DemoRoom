@@ -5,6 +5,11 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { errorHandler } from "../src/middleware/errorHandler.js";
+import { AuthService } from "../src/services/auth.js";
+
+vi.mock("../src/config/env.js", () => ({
+    env: { jwtSecret: "demoroom-test-secret-for-signed-tokens", jwtExpiresIn: "15m" }
+}));
 
 // Replace database calls so these tests do not change real demos.
 const services = vi.hoisted(() => ({
@@ -55,11 +60,8 @@ const missingId = "507f1f77bcf86cd799439099";
 const app = express();
 app.use(express.json());
 
-// Give the routes a signed-in test user without opening a database session.
-app.use((req, _res, next) => {
-    Object.assign(req, { session: { userId } });
-    next();
-});
+const authService = new AuthService();
+const token = authService.createToken({ sub: userId, email: "owner@example.test" });
 
 app.use("/api/demos", demoRoutes);
 app.use("/api/demos/:id/versions", versionRoutes);
@@ -100,9 +102,42 @@ afterAll(() => {
     }
 });
 
+describe("Bearer authentication", () => {
+    it("rejects an edit without a token before looking up the demo", async () => {
+        await request(app).patch(`/api/demos/${demoId}`)
+            .send({ title: "New title" })
+            .expect(401);
+
+        expect(services.getDemoById).not.toHaveBeenCalled();
+    });
+
+    it("rejects an invalid token", async () => {
+        await request(app).patch(`/api/demos/${demoId}`)
+            .set("Authorization", "Bearer invalid-token")
+            .send({ title: "New title" })
+            .expect(401);
+
+        expect(services.getDemoById).not.toHaveBeenCalled();
+    });
+
+    it("rejects an edit from a signed-in user who does not own the demo", async () => {
+        const otherToken = authService.createToken({
+            sub: "507f1f77bcf86cd799439015",
+            email: "other@example.test"
+        });
+
+        await request(app).patch(`/api/demos/${demoId}`)
+            .set("Authorization", `Bearer ${otherToken}`)
+            .send({ title: "New title" })
+            .expect(403);
+
+        expect(demo.save).not.toHaveBeenCalled();
+    });
+});
+
 describe("Demo CRUD", () => {
     it("creates a demo with valid data", async () => {
-        const response = await request(app).post("/api/demos")
+        const response = await request(app).post("/api/demos").set("Authorization", `Bearer ${token}`)
             .field("title", "Guitar idea")
             .field("description", "First draft")
             .field("bandId", bandId)
@@ -113,7 +148,7 @@ describe("Demo CRUD", () => {
     });
 
     it("rejects a demo with an empty title", async () => {
-        const response = await request(app).post("/api/demos")
+        const response = await request(app).post("/api/demos").set("Authorization", `Bearer ${token}`)
             .field("title", "")
             .field("description", "First draft")
             .field("bandId", bandId)
@@ -140,13 +175,13 @@ describe("Demo CRUD", () => {
     it("returns 404 when deleting a missing demo", async () => {
         services.getDemoById.mockResolvedValue(null);
 
-        const response = await request(app).delete(`/api/demos/${missingId}`);
+        const response = await request(app).delete(`/api/demos/${missingId}`).set("Authorization", `Bearer ${token}`);
 
         expect(response.status).toBe(404);
     });
 
     it("updates a demo with PUT", async () => {
-        const response = await request(app).put(`/api/demos/${demoId}`)
+        const response = await request(app).put(`/api/demos/${demoId}`).set("Authorization", `Bearer ${token}`)
             .send({ title: "New title", description: "New description" });
 
         expect(response.status).toBe(200);
@@ -156,14 +191,14 @@ describe("Demo CRUD", () => {
 
     it("returns 404 when updating a missing demo", async () => {
         services.getDemoById.mockResolvedValue(null);
-        const response = await request(app).put(`/api/demos/${missingId}`)
+        const response = await request(app).put(`/api/demos/${missingId}`).set("Authorization", `Bearer ${token}`)
             .send({ title: "New title", description: "New description" });
 
         expect(response.status).toBe(404);
     });
 
     it("rejects invalid PUT data", async () => {
-        const response = await request(app).put(`/api/demos/${demoId}`)
+        const response = await request(app).put(`/api/demos/${demoId}`).set("Authorization", `Bearer ${token}`)
             .send({ title: "", description: "First draft" });
 
         expect(response.status).toBe(400);
@@ -171,7 +206,7 @@ describe("Demo CRUD", () => {
     });
 
     it("deletes a demo", async () => {
-        const response = await request(app).delete(`/api/demos/${demoId}`);
+        const response = await request(app).delete(`/api/demos/${demoId}`).set("Authorization", `Bearer ${token}`);
 
         expect(response.status).toBe(204);
         expect(services.deleteDemo).toHaveBeenCalledWith(demoId);
@@ -179,7 +214,7 @@ describe("Demo CRUD", () => {
 
     it("returns 404 when deleting a missing demo", async () => {
         services.deleteDemo.mockResolvedValue(false);
-        const response = await request(app).delete(`/api/demos/${missingId}`);
+        const response = await request(app).delete(`/api/demos/${missingId}`).set("Authorization", `Bearer ${token}`);
 
         expect(response.status).toBe(404);
     });
@@ -187,7 +222,7 @@ describe("Demo CRUD", () => {
 
 describe("Version upload", () => {
     it("creates a version with an MP3 and change note", async () => {
-        const response = await request(app).post(`/api/demos/${demoId}/versions`)
+        const response = await request(app).post(`/api/demos/${demoId}/versions`).set("Authorization", `Bearer ${token}`)
             .field("changeNote", "Added chorus")
             .attach("audio", Buffer.from("ID3 test fixture"), "take.MP3")
             .timeout({ deadline: 2000 });

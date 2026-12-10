@@ -1,3 +1,4 @@
+import { authenticateJWT } from "../middleware/auth.middleware.js";
 import { createCommentSchema } from "../models/commentModel.js";
 import { Router } from "express";
 import { DemoVersionService } from "../services/demoVersionService.js";
@@ -16,7 +17,7 @@ const router = Router({ mergeParams: true });
 
 //creates a new comment for a specific version of a demo
 router.post<{ id: string, versionId: string }>
-    ("/", validate(demoParamsSchema, "Invalid demo ID"), validate(versionParamsSchema, "Version number must be a positive integer"), async (req, res) => {
+    ("/", authenticateJWT, validate(demoParamsSchema, "Invalid demo ID"), validate(versionParamsSchema, "Version number must be a positive integer"), async (req, res) => {
 
     const versionId = Number(req.params.versionId); //version id is passed in the url - have to convert to a number for validation
     const demoId = req.params.id;
@@ -38,11 +39,7 @@ router.post<{ id: string, versionId: string }>
     }
 
     const { text: commentText } = result.data;
-    const userId = req.session?.userId;
-
-    if (!userId) {
-        return res.status(401).json({ message: "You are not logged in" });
-    }
+    const userId = req.user!.sub;
 
     const comment = await commentService.createComment(version._id.toString(), userId, commentText); //creates the comment
     res.status(201).json(comment); //sends the created comment back to the client

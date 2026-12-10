@@ -1,3 +1,4 @@
+import { authenticateJWT } from "../middleware/auth.middleware.js";
 import { versionParamsSchema, versionSchema } from "../models/demoVersionModel.js";
 import { Router } from "express";
 import { DemoService } from "../services/demoService.js";
@@ -33,13 +34,10 @@ router.get<{ id: string }>("/", validate(demoParamsSchema, "Invalid demo ID"), a
 //creates a new version for a specific demo
 router.post<{ id: string }>(
     "/",
+    authenticateJWT,
     validate(demoParamsSchema, "Invalid demo ID"),
     async (req, res, next) => {
-        const userId = req.session?.userId;
-
-        if (!userId) {
-            return res.status(401).json({ message: "You are not logged in" });
-        }
+        const userId = req.user!.sub;
 
         const demo = await demoService.getDemoById(req.params.id);
 

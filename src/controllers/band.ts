@@ -9,23 +9,13 @@ export class BandController {
     //gets all bands for current user
     getBands = async(req: Request, res: Response): Promise<void> =>{
         
-        const userId = req.session.userId;
-
-        if (!userId) {
-            res.status(401).json({ message: "You are not logged in" });
-            return;
-        }
+        const userId = req.user!.sub;
         const bands = await bandService.getBandsByUserId(userId);
         res.status(200).json(bands);
     };
 
     getBandById = async (req: Request<{ id: string }>, res: Response): Promise<void> => {
-        const userId = req.session.userId;
-
-        if (!userId) {
-            res.status(401).json({ message: "You are not logged in" });
-            return;
-        }
+        const userId = req.user!.sub;
 
         const band = await bandService.getBandById(req.params.id);
 
@@ -42,12 +32,7 @@ export class BandController {
     };
 
     createBand = async (req: Request, res: Response): Promise<void> => {
-        const userId = req.session.userId;
-
-        if (!userId) {
-            res.status(401).json({ message: "You are not logged in" });
-            return;
-        }
+        const userId = req.user!.sub;
 
         const { name } = req.body;
         const ownerId = new Types.ObjectId(userId);

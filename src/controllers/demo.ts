@@ -30,13 +30,7 @@ export class DemoController {
             return;
         }
 
-        const userId = req.session?.userId;
-
-        if (!userId) {
-            await demoService.removeUpload(req.file.path);
-            res.status(401).json({ message: "You are not logged in" });
-            return;
-        }
+        const userId = req.user!.sub;
 
         const { title, description, bandId, tempo, key } = result.data;
         let createdDemoId: string | undefined; // keeps track of the created demo ID so it can be cleaned up if something goes wrong

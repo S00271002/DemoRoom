@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import { env } from "../config/env.js";
+import { objectIdSchema } from "../validation/demoSchemas.js";
 
 export interface TokenPayload {
     sub: string;
@@ -22,7 +23,9 @@ export class AuthService {
         if (
             typeof payload === "string" ||
             typeof payload.sub !== "string" ||
-            typeof payload.email !== "string"
+            typeof payload.email !== "string" ||
+            typeof payload.exp !== "number" ||
+            !objectIdSchema.safeParse(payload.sub).success
         ) {
             throw new Error("Invalid token payload");
         }
