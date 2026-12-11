@@ -17,13 +17,15 @@ export class DemoController {
 
     createDemo = async (req: Request, res: Response): Promise<void> => {
         const body = req.body ?? {};
-        const result = demoDetailsSchema.shape.body.safeParse({ //ensures the demo details are valid according to the schema
+        const result = demoDetailsSchema.shape.body.safeParse({
             ...body,
             tempo: body.tempo ? Number(body.tempo) : undefined
         });
 
-        if (!result.success || !req.file) {
-            await demoService.removeUpload(req.file?.path); //removes the uploaded file if validation fails
+        const file = req.file;
+
+        if (!result.success || !file) {
+            await demoService.removeUpload(file?.path);
             res.status(400).json({
                 message: "Demo details and an MP3 recording are required",
                 errors: result.success ? [] : result.error.issues
@@ -31,66 +33,82 @@ export class DemoController {
             return;
         }
 
-        const userId = req.user!.sub;
-
         const { title, description, bandId, tempo, key } = result.data;
-        let createdDemoId: string | undefined; // keeps track of the created demo ID so it can be cleaned up if something goes wrong
+        const userId = req.user!.sub;
+        let createdDemoId: string | undefined;
 
-        try { //tries to create the demo and its initial version, and cleans up if something goes wrong
+        try {
             const band = await bandService.findBandById(bandId);
-            if (!band) { //checks the band exists
-                await demoService.removeUpload(req.file.path);
-                res.status(404).json({message: "Band not found"});
+
+            if (!band) {
+                await demoService.removeUpload(file.path);
+                res.status(404).json({ message: "Band not found" });
                 return;
             }
 
-            if (!band.memberIds.some(memberId => memberId.toString() === userId)) { //checks the user is a member of the band
-                await demoService.removeUpload(req.file.path);
-                res.status(403).json({message: "You must be a member of this band"});
+            if (!band.memberIds.some(memberId => memberId.toString() === userId)) {
+                await demoService.removeUpload(file.path);
+                res.status(403).json({ message: "You must be a member of this band" });
                 return;
             }
 
-            const demo = await demoService.createDemo(title, description, userId, bandId, tempo, key);
+            const demo = await demoService.createDemo(
+                title,
+                description,
+                userId,
+                bandId,
+                tempo,
+                key
+            );
 
             createdDemoId = demo._id.toString();
 
-            //creates the first version of the demo with the uploaded audio file
-            const firstVersion = await demoVersionService.createDemoVersion(createdDemoId, req.file.path, "Initial version");
+            const firstVersion = await demoVersionService.createDemoVersion(
+                createdDemoId,
+                file.path,
+                "Initial version"
+            );
             const updatedDemo = await demoService.getDemoById(createdDemoId);
 
-            res.status(201).json({demo: updatedDemo, firstVersion});
-
+            res.status(201).json({ demo: updatedDemo, firstVersion });
         } catch (error) {
-            if (createdDemoId) { //if demo was created but an error occurred later, it cleans up the created demo
+            if (createdDemoId) {
                 try {
                     await demoService.deleteDemo(createdDemoId);
-                } catch (cleanupError) {
+                } catch {
                     console.error("Could not clean up incomplete demo");
                 }
             }
-            await demoService.removeUpload(req.file.path);
+
+            await demoService.removeUpload(file.path);
             throw error;
         }
     };
 
     getDemoById = async (req: Request<{ id: string }>, res: Response): Promise<void> => {
         const demo = await demoService.getDemoById(req.params.id);
+
+        if (!demo) {
+            throw new NotFoundError("Demo not found");
+        }
+
         res.json(demo);
     };
 
     updateDemo = async (req: Request<{ id: string }>, res: Response): Promise<void> => {
         //ensures the demo details are valid according to the schema, but doesnt check the bandId since it shouldn't be changed
-        const result = req.body;
         const demo = await demoService.getDemoById(req.params.id);
 
         if (!demo) {
             throw new NotFoundError("Demo not found");
         }
         
-        demo.title = result.data.title;
-        demo.description = result.data.description;
-        demo.set("tempo", result.data.tempo);
-        demo.set("key", result.data.key);
+        const { title, description, tempo, key } = req.body;
+
+        demo.title = title;
+        demo.description = description;
+        demo.set("tempo", tempo);
+        demo.set("key", key);
         await demo.save();
         res.json(demo);
     }
