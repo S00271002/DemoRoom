@@ -16,83 +16,18 @@ const router = Router({ mergeParams: true });
 
 router.get("/", demoController.getAllDemos);
 
-const requireDemoCreator: RequestHandler<{ id: string }> = async (req, res, next) => { //requires you to be the creator of the demo to make changes 
-    const userId = req.user!.sub;
-
-    const demo = await demoService.getDemoById(req.params.id);
-
-    if (!demo) {
-        res.status(404).json({ message: "Demo not found" });
-        return;
-    }
-
-    if (demo.userId.toString() !== userId) {
-        res.status(403).json({ message: "Only the demo creator can edit or delete it" });
-        return;
-    }
-
-    next();
-};
-
 //creates a new demo with an initial version
 router.post("/", authenticateJWT, audioUpload.single("audio"), demoController.createDemo);
 
 //gets a specific demo by its ID
-router.get<{id: string}>("/:id", validate(demoParamsSchema, "Invalid demo ID"), async (req, res) => {
-    const demo = await demoService.getDemoById(req.params.id);
-    if (!demo) {
-        return res.status(404).json({message: "Demo not found"});
-    }
-    res.json(demo);
-});
+router.get<{id: string}>("/:id", validate(demoParamsSchema, "Invalid demo ID"), demoController.getDemoById);
 
-
-
-//updates all of a specific demo's details by its ID
-router.put<{id: string}>("/:id", authenticateJWT, validate(demoParamsSchema, "Invalid demo ID"), requireDemoCreator, async (req, res) => {
-    //ensures the demo details are valid according to the schema, but doesnt check the bandId since it shouldn't be changed
-    const result = updateDemoSchema.shape.body.safeParse(req.body);
-    if (!result.success) {
-        return res.status(400).json({message: "Invalid demo details", errors: result.error.issues});
-    }
-
-    const demo = await demoService.getDemoById(req.params.id);
-    if (!demo) {
-        return res.status(404).json({message: "Demo not found"});
-    }
-
-    demo.title = result.data.title;
-    demo.description = result.data.description;
-    demo.set("tempo", result.data.tempo);
-    demo.set("key", result.data.key);
-    await demo.save();
-    res.json(demo);
-});
+//updates a specific demo's details by its ID
+router.put<{id: string}>("/:id", authenticateJWT, validate(demoParamsSchema, "Invalid demo ID"), demoController.requireDemoCreator, demoController.updateDemo);
 
 //updates a specific demo's details by its ID, but only the fields that are provided in the request body
-router.patch<{id: string}>("/:id", authenticateJWT, validate(demoParamsSchema, "Invalid demo ID"), requireDemoCreator, async (req, res) => {
-    const result = demoPatchSchema.shape.body.safeParse(req.body);
-    if (!result.success) {
-        return res.status(400).json({message: "Invalid demo changes", errors: result.error.issues});
-    }
+router.patch<{id: string}>("/:id", authenticateJWT, validate(demoParamsSchema, "Invalid demo ID"), validate(demoPatchSchema, "Invalid demo changes") , demoController.requireDemoCreator, demoController.patchDemo);
 
-    const demo = await demoService.getDemoById(req.params.id);
-    if (!demo) {
-        return res.status(404).json({message: "Demo not found"});
-    }
-
-    demo.set(result.data);
-    await demo.save();
-    res.json(demo);
-});
-
-//deletes a specific demo by its ID
-router.delete<{id: string}>("/:id", authenticateJWT, validate(demoParamsSchema, "Invalid demo ID"), requireDemoCreator, async (req, res) => {
-    const deleted = await demoService.deleteDemo(req.params.id);
-    if (!deleted) {
-        return res.status(404).json({message: "Demo not found"});
-    }
-    res.status(204).send();
-});
+router.delete<{id: string}>("/:id", authenticateJWT, validate(demoParamsSchema, "Invalid demo ID"), demoController.requireDemoCreator, demoController.deleteDemo);
 
 export default router;

@@ -1,64 +1,20 @@
 import { authenticateJWT } from "../middleware/auth.middleware.js";
-import { createCommentSchema } from "../models/commentModel.js";
 import { Router } from "express";
-import { DemoVersionService } from "../services/demoVersionService.js";
-import { CommentService } from "../services/commentService.js";
 import { versionParamsSchema } from "../models/demoVersionModel.js";
 import { validate } from "../middleware/validate.middleware.js";
 import { demoParamsSchema } from "../models/demoModel.js";
+import { CommentController } from "../controllers/comment.js";
+import { createCommentSchema } from "../models/commentModel.js";
 
-const demoVersionService = new DemoVersionService();
-const commentService = new CommentService();
+const commentController = new CommentController();
 
 const router = Router({ mergeParams: true });
 
 
 // base route is "/api/comments/:id/:versionId"
 
-//creates a new comment for a specific version of a demo
-router.post<{ id: string, versionId: string }>
-    ("/", authenticateJWT, validate(demoParamsSchema, "Invalid demo ID"), validate(versionParamsSchema, "Version number must be a positive integer"), async (req, res) => {
+router.post("/", authenticateJWT, validate(demoParamsSchema), validate(versionParamsSchema), validate(createCommentSchema, "Invalid Comment"), commentController.createComment); //creates a new comment for a specific version of a demo
 
-    const versionId = Number(req.params.versionId); //version id is passed in the url - have to convert to a number for validation
-    const demoId = req.params.id;
-    const version = await demoVersionService.getVersionById(demoId, versionId);
-
-    if (!version) {
-        return res.status(404).json({
-            message: "Version not found"
-        });
-    }
-
-    const result = createCommentSchema.shape.body.safeParse(req.body); //ensures the comment is valid according to the schema
-    
-    if (!result.success) {
-        return res.status(400).json({
-            message: "Invalid comment",
-            errors: result.error.issues
-        });
-    }
-
-    const { text: commentText } = result.data;
-    const userId = req.user!.sub;
-
-    const comment = await commentService.createComment(version._id.toString(), userId, commentText); //creates the comment
-    res.status(201).json(comment); //sends the created comment back to the client
-});
-
-//gets all comments for a specific version of a demo
-router.get<{ id: string, versionId: string }>("/", validate(demoParamsSchema, "Invalid demo ID"), validate(versionParamsSchema, "Version number must be a positive integer"), async (req, res) => {
-    const versionId = Number(req.params.versionId);
-    const demoId = req.params.id;
-    const version = await demoVersionService.getVersionById(demoId, versionId);
-
-    if (!version) {
-        return res.status(404).json({
-            message: "Version not found"
-        });
-    }
-
-    const comments = await commentService.getCommentsByVersionId(version._id.toString());
-    res.json(comments);
-});
+router.get("/", validate(demoParamsSchema), validate(versionParamsSchema), commentController.getCommentsByVersionId); //gets all comments for a specific version of a demo
 
 export default router;
