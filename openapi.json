@@ -3,7 +3,7 @@
   "info": {
     "title": "DemoRoom API",
     "version": "1.0.0",
-    "description": "Part 1 backend for band demos, audio revisions and version-specific feedback. Registration and login verify credentials only; sessions and complete authorisation are not implemented. Mutations use the configured DEV_USER_ID. Audio is stored locally. PUT replaces editable demo metadata; new recordings are created through the version endpoint."
+    "description": "DemoRoom API for band demos, MP3 revisions and version-specific feedback. Register and log in to obtain a short-lived JWT. Send it as a Bearer token for protected operations. Demo, version, audio and comment reads are public. Recordings are stored on the API server."
   },
   "servers": [
     {
@@ -70,16 +70,6 @@
               }
             }
           },
-          "400": {
-            "description": "Invalid URL, JSON, fields or file",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "500": {
             "description": "Server or database failure",
             "content": {
@@ -97,7 +87,7 @@
           "Demos"
         ],
         "summary": "Upload a new demo and version 1",
-        "description": "Submit multipart fields with one audio file. The server assigns the development uploader and initial change note, links the first version, and returns both records.",
+        "description": "The signed-in user must belong to the selected band. Upload one MP3 and the demo details to create the demo and its first recording. The server assigns the uploader from the token.",
         "requestBody": {
           "required": true,
           "content": {
@@ -121,6 +111,16 @@
           },
           "400": {
             "description": "Invalid URL, JSON, fields or file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer token is missing, invalid or expired.",
             "content": {
               "application/json": {
                 "schema": {
@@ -169,7 +169,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/api/demos/{id}": {
@@ -284,6 +289,26 @@
               }
             }
           },
+          "401": {
+            "description": "Bearer token is missing, invalid or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the demo creator can perform this operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Demo not found",
             "content": {
@@ -304,7 +329,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
       },
       "patch": {
         "tags": [
@@ -356,6 +386,26 @@
               }
             }
           },
+          "401": {
+            "description": "Bearer token is missing, invalid or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the demo creator can perform this operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Demo not found",
             "content": {
@@ -376,7 +426,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
       },
       "delete": {
         "tags": [
@@ -411,6 +466,26 @@
               }
             }
           },
+          "401": {
+            "description": "Bearer token is missing, invalid or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the demo creator can perform this operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Demo not found",
             "content": {
@@ -431,7 +506,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/api/demos/{id}/versions": {
@@ -548,6 +628,26 @@
               }
             }
           },
+          "401": {
+            "description": "Bearer token is missing, invalid or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in user is not a member of the demo's band.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Demo not found",
             "content": {
@@ -578,7 +678,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "description": "The signed-in user must belong to the demo's band. Upload one MP3 and a change note. The new revision becomes the current version."
       }
     },
     "/api/demos/{id}/versions/{versionId}": {
@@ -683,6 +789,15 @@
               "minimum": 1,
               "example": 1
             }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "description": "Optional byte range for seeking within the MP3.",
+            "schema": {
+              "type": "string",
+              "example": "bytes=0-1023"
+            }
           }
         ],
         "responses": {
@@ -704,6 +819,15 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "Content-Range": {
+                "description": "Byte range included in this response and the total size.",
+                "schema": {
+                  "type": "string",
+                  "example": "bytes 0-1023/8192"
                 }
               }
             }
@@ -877,6 +1001,16 @@
               }
             }
           },
+          "401": {
+            "description": "Bearer token is missing, invalid or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Version not found",
             "content": {
@@ -897,7 +1031,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "description": "Creates feedback on this version. The author is taken from the verified token."
       }
     },
     "/api/bands": {
@@ -905,10 +1045,10 @@
         "tags": [
           "Bands"
         ],
-        "summary": "List the development user's bands",
+        "summary": "List bands for the signed-in user",
         "responses": {
           "200": {
-            "description": "Bands containing DEV_USER_ID",
+            "description": "Bands the signed-in user belongs to",
             "content": {
               "application/json": {
                 "schema": {
@@ -920,8 +1060,8 @@
               }
             }
           },
-          "400": {
-            "description": "Invalid URL, JSON, fields or file",
+          "401": {
+            "description": "Bearer token is missing, invalid or expired.",
             "content": {
               "application/json": {
                 "schema": {
@@ -940,14 +1080,19 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
       },
       "post": {
         "tags": [
           "Bands"
         ],
         "summary": "Create a band",
-        "description": "DEV_USER_ID becomes both owner and first member.",
+        "description": "The signed-in user becomes the owner and first member.",
         "requestBody": {
           "required": true,
           "content": {
@@ -979,6 +1124,16 @@
               }
             }
           },
+          "401": {
+            "description": "Bearer token is missing, invalid or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Server or database failure",
             "content": {
@@ -989,7 +1144,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/api/users/register": {
@@ -1058,8 +1218,8 @@
         "tags": [
           "Users"
         ],
-        "summary": "Verify account credentials",
-        "description": "Checks the password and returns public details. Does not establish a session or authenticate subsequent requests.",
+        "summary": "Log in and receive a JWT",
+        "description": "Verifies the password and returns an expiring access token with public account details.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1072,11 +1232,11 @@
         },
         "responses": {
           "200": {
-            "description": "Credentials matched",
+            "description": "Signed in",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublicUser"
+                  "$ref": "#/components/schemas/LoginResponse"
                 }
               }
             }
@@ -1092,7 +1252,7 @@
             }
           },
           "401": {
-            "description": "Invalid email or password",
+            "description": "Invalid email or password.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1103,6 +1263,139 @@
           },
           "500": {
             "description": "Server or database failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bands/{id}": {
+      "get": {
+        "tags": [
+          "Bands"
+        ],
+        "summary": "Get a band by ID",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Band MongoDB ObjectId",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$",
+              "example": "6acae2f4e205dac0284f8c68"
+            }
+          }
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Band found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Band"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid band ID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer token is missing, invalid or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in user is not a member of this band.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Band not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/me": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Get the signed-in account",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Signed-in account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer token is missing, invalid or expired, or the account no longer exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1474,8 +1767,7 @@
           },
           "name": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 200
+            "minLength": 1
           },
           "ownerId": {
             "type": "string",
@@ -1504,7 +1796,7 @@
           "name": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 60
           }
         },
         "required": [
@@ -1578,6 +1870,29 @@
           "username",
           "email"
         ]
+      },
+      "LoginResponse": {
+        "type": "object",
+        "required": [
+          "token",
+          "user"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Signed access token for protected API requests."
+          },
+          "user": {
+            "$ref": "#/components/schemas/PublicUser"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
       }
     }
   }
