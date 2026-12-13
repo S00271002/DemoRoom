@@ -1,8 +1,7 @@
 # DemoRoom Part 3 REST Client requests
 # Run requests from top to bottom. Named login responses supply the Bearer tokens.
-# Copy requests/.env.example to requests/.env and fill in two test accounts.
-# REST Client reads the .env next to this file. Copy an MP3 to requests/sample.mp3
-# before running the multipart requests. If a token expires, rerun its login.
+# Copy requests/.env.example to requests/.env for the two test accounts.
+# The upload requests use the included sample.mp3. If a token expires, rerun its login.
 
 @baseUrl = http://localhost:3000
 @missingId = 000000000000000000000000
