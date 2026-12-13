@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import request from "supertest";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { errorHandler } from "../src/middleware/errorHandler.js";
@@ -19,6 +19,7 @@ const services = vi.hoisted(() => ({
     deleteDemo: vi.fn(),
     removeUpload: vi.fn(),
     createDemoVersion: vi.fn(),
+    getVersionById: vi.fn(),
     getBandById: vi.fn()
 }));
 
@@ -35,6 +36,7 @@ vi.mock("../src/services/demoService.js", () => ({
 vi.mock("../src/services/demoVersionService.js", () => ({
     DemoVersionService: class {
         createDemoVersion = services.createDemoVersion;
+        getVersionById = services.getVersionById;
     }
 }));
 
@@ -217,6 +219,33 @@ describe("Demo CRUD", () => {
         const response = await request(app).delete(`/api/demos/${missingId}`).set("Authorization", `Bearer ${token}`);
 
         expect(response.status).toBe(404);
+    });
+});
+
+describe("Recording playback", () => {
+    const url = `/api/demos/${demoId}/versions/1/audio`;
+
+    it("streams a bundled recording for a legacy Windows upload", async () => {
+        mkdirSync("recordings", { recursive: true });
+        writeFileSync("recordings/ratchet-crew.mp3", "ID3 fixture");
+        services.getVersionById.mockResolvedValue({
+            audioPath: "C:\\old\\uploads\\4bb38d80-2612-4b6b-9a78-c245a424c42a.mp3"
+        });
+        const response = await request(app).get(url).set("Range", "bytes=0-2");
+        expect(response.status).toBe(206);
+        expect(response.body.toString()).toBe("ID3");
+    });
+
+    it("serves a relative upload", async () => {
+        writeFileSync("uploads/take.mp3", "ID3 fixture");
+        services.getVersionById.mockResolvedValue({ audioPath: "uploads/take.mp3" });
+        await request(app).get(url).expect(200);
+    });
+
+    it("rejects paths outside the recording folders", async () => {
+        writeFileSync("private.mp3", "ID3 fixture");
+        services.getVersionById.mockResolvedValue({ audioPath: "uploads/../private.mp3" });
+        await request(app).get(url).expect(404);
     });
 });
 

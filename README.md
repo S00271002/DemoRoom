@@ -10,4 +10,6 @@ A REST API for sharing music demos and commenting on different versions of a rec
 
 Register, log in and paste the token into **Authorize**. Create a band before uploading your first demo.
 
+The sample MP3s are in `recordings/`. New uploads stay in `uploads/` on the computer running the server.
+
 Run `npm test` for the automated tests. The [REST Client examples](requests/api.http) include setup instructions.

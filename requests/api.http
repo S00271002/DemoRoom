@@ -91,7 +91,7 @@ Am
 Content-Disposition: form-data; name="audio"; filename="sample.mp3"
 Content-Type: audio/mpeg
 
-< ./sample.mp3
+< ../recordings/sample.mp3
 --DemoRoomBoundary--
 
 ### POST request which fails validation. (400: blank title)
@@ -114,7 +114,7 @@ Content-Disposition: form-data; name="bandId"
 Content-Disposition: form-data; name="audio"; filename="sample.mp3"
 Content-Type: audio/mpeg
 
-< ./sample.mp3
+< ../recordings/sample.mp3
 --DemoRoomBoundary--
 
 ### GET request on the set of resources. (200)
@@ -160,7 +160,7 @@ Added a chorus
 Content-Disposition: form-data; name="audio"; filename="revision.mp3"
 Content-Type: audio/mpeg
 
-< ./sample.mp3
+< ../recordings/sample.mp3
 --DemoRoomBoundary--
 
 ### Extra: listen to original recording (200 audio)

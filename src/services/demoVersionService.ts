@@ -1,5 +1,6 @@
 import { DemoVersionModel } from "../models/demoVersionModel.js";
 import { DemoService } from "./demoService.js";
+import { relativeAudioPath } from "../utils/audioPaths.js";
 
 const demoService = new DemoService();
 
@@ -36,10 +37,13 @@ export class DemoVersionService {
             .findOne({ demoId })
             .sort({ versionNumber: -1 });
 
+        const storedPath = relativeAudioPath(audioPath);
+        if (!storedPath) throw new Error("Invalid recording path");
+
         const demoVersion = new DemoVersionModel({
             demoId,
             versionNumber: (latestVersion?.versionNumber ?? 0) + 1,
-            audioPath,
+            audioPath: storedPath,
             changeNote
         });
 

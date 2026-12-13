@@ -2,6 +2,7 @@ import { DemoModel } from "../models/demoModel.js";
 import { DemoVersionModel } from "../models/demoVersionModel.js";
 import { CommentModel } from "../models/commentModel.js";
 import { unlink } from "node:fs/promises";
+import { relativeAudioPath } from "../utils/audioPaths.js";
 
 export class DemoService {
     //gets all demos in the database
@@ -50,8 +51,10 @@ export class DemoService {
         await DemoModel.deleteOne({_id: id});
 
         for (const version of versions) {
+            const audioPath = relativeAudioPath(version.audioPath);
+            if (!audioPath?.startsWith("uploads/")) continue;
             try {
-                await unlink(version.audioPath);
+                await unlink(audioPath);
             } catch (error) {
                 const fileError = error as NodeJS.ErrnoException;
 

@@ -5,6 +5,7 @@ import { NotFoundError } from "../utils/apperrors.js";
 import { BandService } from "../services/bandService.js";
 import { versionSchema } from "../models/demoVersionModel.js";
 import { unlink } from "fs/promises";
+import { relativeAudioPath } from "../utils/audioPaths.js";
 
 
 const bandService = new BandService();
@@ -104,7 +105,9 @@ export class VersionController {
             return;
         }
 
-        res.sendFile(version.audioPath);
+        const audioPath = relativeAudioPath(version.audioPath);
+        if (!audioPath) throw new NotFoundError("Audio file not found");
+        res.sendFile(audioPath, { root: process.cwd() });
     };
 
 

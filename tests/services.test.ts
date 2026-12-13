@@ -55,6 +55,21 @@ beforeEach(() => {
 
 
 describe("Demo services", () => {
+    it.each(["C:\\project\\uploads\\take.mp3", "/project/uploads/take.mp3"])(
+        "stores a portable path for %s", async (file) => {
+            const version = await demoVersionService.createDemoVersion(demoId, file, "New take");
+            expect(version.audioPath).toBe("uploads/take.mp3");
+        }
+    );
+
+    it("keeps shared recordings when deleting a demo", async () => {
+        vi.mocked(DemoVersionModel.find).mockResolvedValue([
+            { _id: versionId, audioPath: "recordings/sample.mp3" }
+        ]);
+        await demoService.deleteDemo(demoId);
+        expect(unlink).not.toHaveBeenCalled();
+    });
+
     it("creates version 1 and makes it the current recording", async () => {
         const version = await demoVersionService.createDemoVersion(demoId, "uploads/first.mp3", "Initial version");
 
