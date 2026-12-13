@@ -18,7 +18,6 @@ router.post<{ id: string }>("/", authenticateJWT, validate(demoParamsSchema, "In
 
 router.get<{ id: string, versionId: string }>("/:versionId", validate(demoParamsSchema, "Invalid demo ID"), validate(versionParamsSchema, "Version number must be a positive integer"), versionController.getVersionById);
 
-//gets the audio file for a specific version of a demo
 router.get<{ id: string, versionId: string }>("/:versionId/audio", validate(demoParamsSchema, "Invalid demo ID"), validate(versionParamsSchema, "Version number must be a positive integer"), versionController.getVersionAudio);
 
 export default router;

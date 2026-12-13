@@ -5,10 +5,6 @@ import { NotFoundError } from "../utils/apperrors.js";
 
 export class BandService {
 
-    async getBands() {
-        return await BandModel.find();
-    }
-
     //creates a new band with the given name and owner ID
     async createBand(bandData: IBand): Promise<HydratedDocument<IBand>> {
         const band = new BandModel(bandData);

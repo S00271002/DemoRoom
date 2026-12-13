@@ -6,7 +6,6 @@ const bandService = new BandService();
 
 export class BandController {
 
-    //gets all bands for current user
     getBands = async(req: Request, res: Response): Promise<void> =>{
         
         const userId = req.user!.sub;

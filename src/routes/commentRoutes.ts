@@ -11,7 +11,7 @@ const commentController = new CommentController();
 const router = Router({ mergeParams: true });
 
 
-// base route is "/api/comments/:id/:versionId"
+// base route is  "/api/demos/:id/versions/:versionId/comments"
 
 router.post("/", authenticateJWT, validate(demoParamsSchema), validate(versionParamsSchema), validate(createCommentSchema, "Invalid Comment"), commentController.createComment); //creates a new comment for a specific version of a demo
 
